@@ -1,0 +1,25 @@
+services:
+  post-service:
+    build:
+      context: .
+      dockerfile: post-service/Dockerfile
+    ports:
+      - "127.0.0.1:3000:3000"
+  relations-service:
+    build:
+      context: .
+      dockerfile: relations-service/Dockerfile
+    ports:
+      - "127.0.0.1:3001:3001"
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    ports:
+      - "127.0.0.1:3002:3002"
+  feed-service:
+    build:
+      context: .
+      dockerfile: feed-service/Dockerfile
+    ports:
+      - "127.0.0.1:3003:3003"
