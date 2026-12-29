@@ -18,6 +18,9 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
   auth-service:
+    environment:
+      - AUTH_CLIENT_ID
+      - AUTH_CLIENT_SECRET
     <<: *limits
     build:
       context: .

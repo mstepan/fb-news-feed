@@ -1,9 +1,16 @@
-use axum::{Router, routing::get};
+mod application;
+mod controller;
+mod domain;
+mod persistence;
+
+use application::Auth;
+use persistence::InMemoryClients;
 use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    let app = Router::new().route("/health", get(|| async { "ok" }));
+    let clients = InMemoryClients::from_env()?;
+    let app = controller::router(Auth::new(clients));
     let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3002".into());
     let listener = TcpListener::bind(addr).await?;
     println!(
