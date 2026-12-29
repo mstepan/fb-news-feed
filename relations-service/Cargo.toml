@@ -6,3 +6,7 @@ edition.workspace = true
 [dependencies]
 axum.workspace = true
 tokio.workspace = true
+
+[[bin]]
+name = "relations-service"
+path = "src/relations_service_main.rs"

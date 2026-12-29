@@ -1,0 +1,12 @@
+[package]
+name = "auth-service"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+
+[[bin]]
+name = "auth-service"
+path = "src/auth_service_main.rs"

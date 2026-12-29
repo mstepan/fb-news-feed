@@ -1,5 +1,5 @@
 [workspace]
-members = ["post-service", "relations-service"]
+members = ["post-service", "relations-service", "auth-service", "feed-service"]
 resolver = "3"
 
 [workspace.package]
