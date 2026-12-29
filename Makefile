@@ -2,6 +2,7 @@
 
 build:
 	cargo build --workspace
+	docker compose build
 
 run-compose:
 	docker compose up --build -d
