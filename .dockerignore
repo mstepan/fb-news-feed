@@ -1,0 +1,8 @@
+[^.]*
+.?*
+!Cargo.toml
+!Cargo.lock
+!*-service/
+*-service/*
+!*-service/Cargo.toml
+!*-service/src/
