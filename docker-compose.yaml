@@ -1,23 +1,31 @@
+x-limits: &limits
+  cpus: 0.5
+  mem_limit: 256m
+
 services:
   post-service:
+    <<: *limits
     build:
       context: .
       dockerfile: post-service/Dockerfile
     ports:
       - "127.0.0.1:3000:3000"
   relations-service:
+    <<: *limits
     build:
       context: .
       dockerfile: relations-service/Dockerfile
     ports:
       - "127.0.0.1:3001:3001"
   auth-service:
+    <<: *limits
     build:
       context: .
       dockerfile: auth-service/Dockerfile
     ports:
       - "127.0.0.1:3002:3002"
   feed-service:
+    <<: *limits
     build:
       context: .
       dockerfile: feed-service/Dockerfile
