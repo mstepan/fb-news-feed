@@ -1,7 +1,13 @@
-.PHONY: build clean
+.PHONY: build clean run-compose stop-compose
 
 build:
 	cargo build --workspace
+
+run-compose:
+	docker compose up --build -d
+
+stop-compose:
+	docker compose stop
 
 clean:
 	cargo clean
