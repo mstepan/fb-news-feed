@@ -12,11 +12,10 @@ use serde_json::{Value, json};
 
 use crate::application::{Auth, IssueError, LIFETIME};
 
-pub fn router(auth: Auth) -> Router {
+pub fn routes(auth: Auth) -> Router {
     Router::new()
-        .route("/health", get(|| async { "ok" }))
-        .route("/v1/token", post(token))
-        .route("/v1/jwks", get(jwks))
+        .route("/token", post(token))
+        .route("/jwks", get(jwks))
         .with_state(Arc::new(auth))
 }
 
@@ -37,7 +36,7 @@ async fn token(State(auth): State<Arc<Auth>>, Json(input): Json<Credentials>) ->
         Err(IssueError::InvalidClient) => {
             (StatusCode::UNAUTHORIZED, json!({"error":"invalid_client"}))
         }
-        Err(IssueError::Signing) => (
+        Err(IssueError::Signing(_)) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             json!({"error":"server_error"}),
         ),
@@ -51,6 +50,3 @@ async fn jwks(State(auth): State<Arc<Auth>>) -> Json<Value> {
         "kid": auth.public_key, "x": auth.public_key
     }]}))
 }
-
-#[cfg(test)]
-mod tests;

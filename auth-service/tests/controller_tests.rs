@@ -1,20 +1,21 @@
 use axum::{
+    Router,
     body::{Body, to_bytes},
-    http::Request,
+    http::{Request, StatusCode, header},
     response::Response,
 };
 use ed25519_compact::PublicKey;
 use jwt_compact::{alg::Ed25519, jwk::JsonWebKey, prelude::*};
 use tower::ServiceExt;
 
-use super::*;
-use crate::{domain::Client, persistence::InMemoryClients};
+use auth_service::{Client, InMemoryClients, router};
+use serde_json::{Value, json};
 
 fn app() -> Router {
-    router(Auth::new(InMemoryClients(Some(Client {
+    router(InMemoryClients(Some(Client {
         id: "feed".into(),
         secret: "test-secret".into(),
-    }))))
+    })))
 }
 
 async fn request_token(app: Router, credentials: Value) -> Response {
@@ -31,6 +32,16 @@ async fn request_token(app: Router, credentials: Value) -> Response {
 async fn body(response: Response) -> Value {
     let bytes = to_bytes(response.into_body(), 8192).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn health_is_available_without_a_client() {
+    let response = router(InMemoryClients(None))
+        .oneshot(Request::get("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(to_bytes(response.into_body(), 16).await.unwrap(), "ok");
 }
 
 #[tokio::test]
@@ -64,7 +75,8 @@ async fn published_key_verifies_the_access_token() {
     claims.validate_expiration(&TimeOptions::default()).unwrap();
     assert_eq!(claims.custom, json!({"sub":"feed"}));
     let lifetime = claims.expiration.unwrap() - claims.issued_at.unwrap();
-    assert_eq!(issued["expires_in"], lifetime.num_seconds());
+    assert_eq!(lifetime.num_seconds(), 300);
+    assert_eq!(issued["expires_in"], 300);
 }
 
 #[tokio::test]

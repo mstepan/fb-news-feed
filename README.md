@@ -18,16 +18,14 @@ export AUTH_CLIENT_SECRET="$(openssl rand -hex 32)"
 cargo run -p auth-service &
 ```
 
-Once the service is listening, request a token and fetch the verification keys.
+Once the service is listening, use HTTPie to request a token and fetch the verification keys.
 
 ```sh
-curl -sS http://127.0.0.1:3002/v1/token -H 'Content-Type: application/json' -d @- <<JSON
-{"client_id":"$AUTH_CLIENT_ID","client_secret":"$AUTH_CLIENT_SECRET"}
-JSON
-curl -sS http://127.0.0.1:3002/v1/jwks
+http POST http://127.0.0.1:3002/v1/token client_id="$AUTH_CLIENT_ID" client_secret="$AUTH_CLIENT_SECRET"
+http GET http://127.0.0.1:3002/v1/jwks
 ```
 
-The response contains `access_token`, `token_type` (`Bearer`), and `expires_in` (900 seconds).
+The response contains `access_token`, `token_type` (`Bearer`), and `expires_in` (300 seconds).
 Verify the JWT with EdDSA using the Ed25519 key matching its `kid`. Check expiration
 (`exp`) and the client ID (`sub`). Use HTTPS outside local development.
 

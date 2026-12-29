@@ -16,5 +16,7 @@
 
 # Git flow
 
-1. Work directly on `main`. Once the checks pass, create a dedicated commit for each change.
-2. Push to `origin/main` with `git push origin main`.
+1. Work directly on `main`.
+2. After checks pass, run `plannotator review` on all pending changes before committing or pushing to `main`. Wait for the review to finish, address feedback, and rerun checks for any edits.
+3. Create a dedicated commit for each change.
+4. Push to `origin/main` with `git push origin main`.

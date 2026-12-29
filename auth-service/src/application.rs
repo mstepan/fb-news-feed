@@ -16,9 +16,12 @@ pub struct Auth {
     pub public_key: String,
 }
 
+#[derive(Debug, thiserror::Error)]
 pub enum IssueError {
+    #[error("invalid client credentials")]
     InvalidClient,
-    Signing,
+    #[error("failed to issue token")]
+    Signing(#[from] jwt_compact::CreationError),
 }
 
 #[derive(Serialize)]
@@ -26,7 +29,7 @@ struct Subject<'a> {
     sub: &'a str,
 }
 
-pub const LIFETIME: Duration = Duration::minutes(15);
+pub const LIFETIME: Duration = Duration::minutes(5);
 
 impl Auth {
     pub fn new(clients: impl Clients + 'static) -> Self {
@@ -50,6 +53,6 @@ impl Auth {
         let header = Header::empty().with_key_id(&self.public_key);
         Ed25519
             .token(&header, &claims, &self.keys.sk)
-            .map_err(|_| IssueError::Signing)
+            .map_err(IssueError::Signing)
     }
 }
