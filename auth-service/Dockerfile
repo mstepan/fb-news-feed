@@ -1,6 +1,6 @@
 FROM rust:1-alpine AS builder
 WORKDIR /app
-COPY . .
+COPY --parents Cargo.toml Cargo.lock *-service/Cargo.toml *-service/src ./
 RUN cargo build --locked --release --workspace
 
 FROM scratch
