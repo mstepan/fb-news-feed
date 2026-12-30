@@ -1,5 +1,5 @@
 mod application;
-mod controller;
+mod auth_controller;
 mod jwt;
 mod persistence;
 
@@ -13,5 +13,5 @@ pub fn router<R: ClientRepo + 'static, S: TokenSigner + 'static>(
 ) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(|| async { "ok" }))
-        .nest("/auth", controller::routes(auth))
+        .nest("/auth", auth_controller::routes(auth))
 }

@@ -44,17 +44,17 @@ pub enum IssueError {
 }
 
 pub struct AuthApplicationService<R, S> {
-    clients: R,
+    client_repo: R,
     signer: S,
 }
 
 impl<R: ClientRepo, S: TokenSigner> AuthApplicationService<R, S> {
-    pub fn new(clients: R, signer: S) -> Self {
-        Self { clients, signer }
+    pub fn new(client_repo: R, signer: S) -> Self {
+        Self { client_repo, signer }
     }
 
     pub fn issue_token(&self, id: &str, secret: &str) -> Result<String, IssueError> {
-        let client = self.clients.find(id).ok_or(IssueError::InvalidClient)?;
+        let client = self.client_repo.find(id).ok_or(IssueError::InvalidClient)?;
         if !client.authenticates(secret) {
             return Err(IssueError::InvalidClient);
         }
