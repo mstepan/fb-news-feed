@@ -1,8 +1,11 @@
-.PHONY: build clean run-compose stop-compose
+.PHONY: build clippy clean run-compose stop-compose
 
 build:
 	cargo build --workspace
 	docker compose build
+
+clippy:
+	cargo clippy --workspace --all-targets
 
 run-compose:
 	docker compose up --build -d
