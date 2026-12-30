@@ -1,4 +1,4 @@
-use std::{collections::HashMap, env};
+use std::{collections, env};
 
 use super::application::{Client, ClientRepo};
 
@@ -8,7 +8,7 @@ pub struct ConfigError;
 
 #[derive(Default)]
 pub struct InMemoryClientRepo {
-    clients: HashMap<String, Client>,
+    clients: collections::HashMap<String, Client>,
 }
 
 impl InMemoryClientRepo {

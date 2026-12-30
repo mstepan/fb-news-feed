@@ -1,28 +1,29 @@
-use base64ct::{Base64UrlUnpadded, Encoding};
-use chrono::Duration;
-use ed25519_compact::KeyPair;
-use jwt_compact::{alg::Ed25519, prelude::*};
-use serde::Serialize;
+use base64ct::Encoding as _;
+use jwt_compact::AlgorithmExt as _;
 
 use super::application::{SigningError, VerificationKey};
 
 pub struct TokenSigner {
-    keys: KeyPair,
+    keys: ed25519_compact::KeyPair,
     public_key: String,
 }
 
 impl TokenSigner {
     pub fn new() -> Self {
-        let keys = KeyPair::generate();
-        let public_key = Base64UrlUnpadded::encode_string(keys.pk.as_ref());
+        let keys = ed25519_compact::KeyPair::generate();
+        let public_key = base64ct::Base64UrlUnpadded::encode_string(keys.pk.as_ref());
         Self { keys, public_key }
     }
 
-    pub(crate) fn sign(&self, subject: &str, ttl: Duration) -> Result<String, SigningError> {
-        let claims = Claims::new(Subject { sub: subject })
-            .set_duration_and_issuance(&TimeOptions::default(), ttl);
-        let header = Header::empty().with_key_id(&self.public_key);
-        Ed25519
+    pub(crate) fn sign(
+        &self,
+        subject: &str,
+        ttl: chrono::Duration,
+    ) -> Result<String, SigningError> {
+        let claims = jwt_compact::Claims::new(Subject { sub: subject })
+            .set_duration_and_issuance(&jwt_compact::TimeOptions::default(), ttl);
+        let header = jwt_compact::Header::empty().with_key_id(&self.public_key);
+        jwt_compact::alg::Ed25519
             .token(&header, &claims, &self.keys.sk)
             .map_err(|error| SigningError(Box::new(error)))
     }
@@ -44,7 +45,7 @@ impl Default for TokenSigner {
     }
 }
 
-#[derive(Serialize)]
+#[derive(serde::Serialize)]
 struct Subject<'a> {
     sub: &'a str,
 }

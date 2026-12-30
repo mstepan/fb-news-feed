@@ -1,14 +1,13 @@
-mod auth_controller;
-mod jwt;
+pub mod jwt;
 
-use jwt::application::ClientRepo;
-pub use jwt::application::{AuthApplicationService, Client};
-pub use jwt::{ConfigError, InMemoryClientRepo, TokenSigner};
+pub use jwt::{
+    AuthApplicationService, Client, ConfigError, InMemoryClientRepo, TokenSigner, routes,
+};
 
-pub fn router<R: ClientRepo + 'static>(
-    auth_app_service: AuthApplicationService<R>,
+pub fn router<R: jwt::ClientRepo + 'static>(
+    auth_app_service: jwt::AuthApplicationService<R>,
 ) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(|| async { "ok" }))
-        .nest("/auth", auth_controller::routes(auth_app_service))
+        .nest("/auth", jwt::routes(auth_app_service))
 }

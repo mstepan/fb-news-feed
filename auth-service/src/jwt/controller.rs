@@ -1,56 +1,53 @@
-use std::sync::Arc;
-
 use axum::{
-    Json, Router,
-    extract::State,
-    http::{StatusCode, header},
-    response::IntoResponse,
+    extract,
+    http::{self, header},
+    response::{self, IntoResponse as _},
     routing::{get, post},
 };
-use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::sync;
 
 use crate::jwt::application::{AuthApplicationService, ClientRepo, IssueError, JWT_TTL};
 
-pub fn routes<R: ClientRepo + 'static>(auth: AuthApplicationService<R>) -> Router {
-    Router::new()
+pub fn routes<R: ClientRepo + 'static>(auth: AuthApplicationService<R>) -> axum::Router {
+    axum::Router::new()
         .route("/token", post(token::<R>))
         .route("/jwks", get(jwks::<R>))
-        .with_state(Arc::new(auth))
+        .with_state(sync::Arc::new(auth))
 }
 
 async fn token<R: ClientRepo>(
-    State(auth): State<Arc<AuthApplicationService<R>>>,
-    Json(input): Json<Credentials>,
-) -> impl IntoResponse {
+    extract::State(auth): extract::State<sync::Arc<AuthApplicationService<R>>>,
+    axum::Json(input): axum::Json<Credentials>,
+) -> impl response::IntoResponse {
     let response = match auth.issue_token(&input.client_id, &input.client_secret) {
-        Ok(access_token) => Json(TokenResponse {
+        Ok(access_token) => axum::Json(TokenResponse {
             access_token,
             token_type: "Bearer",
             expires_in: JWT_TTL.num_seconds(),
         })
         .into_response(),
         Err(IssueError::InvalidClient) => (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"error":"invalid_client"})),
+            http::StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"error":"invalid_client"})),
         )
             .into_response(),
         Err(IssueError::Signing(_)) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"error":"server_error"})),
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(json!({"error":"server_error"})),
         )
             .into_response(),
     };
     ([(header::CACHE_CONTROL, "no-store")], response)
 }
 
-#[derive(Deserialize)]
+#[derive(serde::Deserialize)]
 struct Credentials {
     client_id: String,
     client_secret: String,
 }
 
-#[derive(Serialize)]
+#[derive(serde::Serialize)]
 struct TokenResponse {
     access_token: String,
     token_type: &'static str,
@@ -58,10 +55,10 @@ struct TokenResponse {
 }
 
 async fn jwks<R: ClientRepo>(
-    State(auth): State<Arc<AuthApplicationService<R>>>,
-) -> impl IntoResponse {
+    extract::State(auth): extract::State<sync::Arc<AuthApplicationService<R>>>,
+) -> impl response::IntoResponse {
     let key = auth.verification_key();
-    Json(JwksResponse {
+    axum::Json(JwksResponse {
         keys: [JsonWebKey {
             kty: key.key_type,
             crv: key.curve,
@@ -74,12 +71,12 @@ async fn jwks<R: ClientRepo>(
     .into_response()
 }
 
-#[derive(Serialize)]
+#[derive(serde::Serialize)]
 struct JwksResponse<'a> {
     keys: [JsonWebKey<'a>; 1],
 }
 
-#[derive(Serialize)]
+#[derive(serde::Serialize)]
 struct JsonWebKey<'a> {
     kty: &'static str,
     crv: &'static str,

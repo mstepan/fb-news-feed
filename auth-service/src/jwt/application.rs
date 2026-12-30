@@ -1,9 +1,8 @@
-use chrono::Duration;
-use subtle::ConstantTimeEq;
+use subtle::ConstantTimeEq as _;
 
 use super::token_signer::TokenSigner;
 
-pub const JWT_TTL: Duration = Duration::minutes(5);
+pub const JWT_TTL: chrono::Duration = chrono::Duration::minutes(5);
 
 pub struct Client {
     pub id: String,
