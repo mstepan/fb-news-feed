@@ -9,9 +9,9 @@ pub use jwt::TokenSignerImpl;
 pub use persistence::{ConfigError, InMemoryClientRepo};
 
 pub fn router<R: ClientRepo + 'static, S: TokenSigner + 'static>(
-    auth: AuthApplicationService<R, S>,
+    auth_app_service: AuthApplicationService<R, S>,
 ) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(|| async { "ok" }))
-        .nest("/auth", auth_controller::routes(auth))
+        .nest("/auth", auth_controller::routes(auth_app_service))
 }

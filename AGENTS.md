@@ -17,6 +17,6 @@
 # Git flow
 
 1. Work directly on `main`.
-2. After checks pass, run `plannotator review` on all pending changes before committing or pushing to `main`. Wait for the review to finish, address feedback, and rerun checks for any edits.
+2. Run `plannotator review` only for large refactors or changes that add significant new functionality. Skip review for other small and medium changes. When required, review all pending changes after checks pass and before committing or pushing to `main`. Wait for the review to finish, address feedback, and rerun checks after any edits.
 3. Create a dedicated commit for each change.
 4. Push to `origin/main` with `git push origin main`.
