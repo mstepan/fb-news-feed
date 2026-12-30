@@ -3,10 +3,9 @@ mod controller;
 mod persistence;
 mod token_signer;
 
-pub use application::{
-    AuthApplicationService, AuthService, Client, ClientRepo, IssueError, SigningError,
-    VerificationKey,
-};
-pub use controller::routes;
-pub use persistence::{ConfigError, InMemoryClientRepo};
+pub use application::{AuthApplicationService, AuthService};
+#[cfg(test)]
+pub use application::{IssueError, SigningError, VerificationKey};
+pub(crate) use controller::{jwks, token};
+pub use persistence::InMemoryClientRepo;
 pub use token_signer::TokenSigner;

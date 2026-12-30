@@ -2,21 +2,13 @@ use axum::{
     extract,
     http::{self, header},
     response::{self, IntoResponse as _},
-    routing::{get, post},
 };
 use serde_json::json;
 use std::sync;
 
 use crate::jwt::application::{AuthService, IssueError, JWT_TTL};
 
-pub fn routes<S: AuthService + 'static>(auth: S) -> axum::Router {
-    axum::Router::new()
-        .route("/token", post(token::<S>))
-        .route("/jwks", get(jwks::<S>))
-        .with_state(sync::Arc::new(auth))
-}
-
-async fn token<S: AuthService>(
+pub(crate) async fn token<S: AuthService>(
     extract::State(auth): extract::State<sync::Arc<S>>,
     axum::Json(input): axum::Json<Credentials>,
 ) -> impl response::IntoResponse {
@@ -42,7 +34,7 @@ async fn token<S: AuthService>(
 }
 
 #[derive(serde::Deserialize)]
-struct Credentials {
+pub(crate) struct Credentials {
     client_id: String,
     client_secret: String,
 }
@@ -54,7 +46,7 @@ struct TokenResponse {
     expires_in: i64,
 }
 
-async fn jwks<S: AuthService>(
+pub(crate) async fn jwks<S: AuthService>(
     extract::State(auth): extract::State<sync::Arc<S>>,
 ) -> impl response::IntoResponse {
     let key = auth.verification_key();
@@ -72,7 +64,7 @@ async fn jwks<S: AuthService>(
 }
 
 #[derive(serde::Serialize)]
-struct JwksResponse<'a> {
+pub(crate) struct JwksResponse<'a> {
     keys: [JsonWebKey<'a>; 1],
 }
 
