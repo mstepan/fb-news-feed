@@ -86,4 +86,5 @@ impl RelationshipStore for Store {
 }
 
 #[cfg(test)]
+#[path = "persistence_test.rs"]
 mod tests;

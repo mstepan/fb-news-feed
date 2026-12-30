@@ -66,4 +66,5 @@ impl App {
 }
 
 #[cfg(test)]
+#[path = "controller_test.rs"]
 mod tests;

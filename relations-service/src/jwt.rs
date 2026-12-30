@@ -115,4 +115,5 @@ impl Identity for Verifier {
 }
 
 #[cfg(test)]
+#[path = "jwt_tests.rs"]
 mod tests;
