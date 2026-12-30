@@ -1,6 +1,8 @@
 use chrono::Duration;
 use subtle::ConstantTimeEq;
 
+use crate::jwt::TokenSigner;
+
 pub const JWT_TTL: Duration = Duration::minutes(5);
 
 pub struct Client {
@@ -16,11 +18,6 @@ impl Client {
 
 pub trait ClientRepo: Send + Sync {
     fn find(&self, id: &str) -> Option<&Client>;
-}
-
-pub trait TokenSigner: Send + Sync {
-    fn sign(&self, subject: &str, ttl: Duration) -> Result<String, SigningError>;
-    fn verification_key(&self) -> VerificationKey<'_>;
 }
 
 pub struct VerificationKey<'a> {
@@ -43,14 +40,17 @@ pub enum IssueError {
     Signing(#[from] SigningError),
 }
 
-pub struct AuthApplicationService<R, S> {
+pub struct AuthApplicationService<R> {
     client_repo: R,
-    signer: S,
+    signer: TokenSigner,
 }
 
-impl<R: ClientRepo, S: TokenSigner> AuthApplicationService<R, S> {
-    pub fn new(client_repo: R, signer: S) -> Self {
-        Self { client_repo, signer }
+impl<R: ClientRepo> AuthApplicationService<R> {
+    pub fn new(client_repo: R, signer: TokenSigner) -> Self {
+        Self {
+            client_repo,
+            signer,
+        }
     }
 
     pub fn issue_token(&self, id: &str, secret: &str) -> Result<String, IssueError> {

@@ -4,23 +4,21 @@ use ed25519_compact::KeyPair;
 use jwt_compact::{alg::Ed25519, prelude::*};
 use serde::Serialize;
 
-use crate::application::{SigningError, TokenSigner, VerificationKey};
+use crate::application::{SigningError, VerificationKey};
 
-pub struct TokenSignerImpl {
+pub struct TokenSigner {
     keys: KeyPair,
     public_key: String,
 }
 
-impl TokenSignerImpl {
+impl TokenSigner {
     pub fn generate() -> Self {
         let keys = KeyPair::generate();
         let public_key = Base64UrlUnpadded::encode_string(keys.pk.as_ref());
         Self { keys, public_key }
     }
-}
 
-impl TokenSigner for TokenSignerImpl {
-    fn sign(&self, subject: &str, ttl: Duration) -> Result<String, SigningError> {
+    pub(crate) fn sign(&self, subject: &str, ttl: Duration) -> Result<String, SigningError> {
         let claims = Claims::new(Subject { sub: subject })
             .set_duration_and_issuance(&TimeOptions::default(), ttl);
         let header = Header::empty().with_key_id(&self.public_key);
@@ -29,7 +27,7 @@ impl TokenSigner for TokenSignerImpl {
             .map_err(|error| SigningError(Box::new(error)))
     }
 
-    fn verification_key(&self) -> VerificationKey<'_> {
+    pub(crate) fn verification_key(&self) -> VerificationKey<'_> {
         VerificationKey {
             key_type: "OKP",
             curve: "Ed25519",

@@ -8,13 +8,13 @@ use ed25519_compact::PublicKey;
 use jwt_compact::{alg::Ed25519, jwk::JsonWebKey, prelude::*};
 use tower::ServiceExt;
 
-use auth_service::{AuthApplicationService, Client, InMemoryClientRepo, TokenSignerImpl, router};
+use auth_service::{AuthApplicationService, Client, InMemoryClientRepo, TokenSigner, router};
 use serde_json::{Value, json};
 
 fn app_with_clients(clients: InMemoryClientRepo) -> Router {
     router(AuthApplicationService::new(
         clients,
-        TokenSignerImpl::generate(),
+        TokenSigner::generate(),
     ))
 }
 
