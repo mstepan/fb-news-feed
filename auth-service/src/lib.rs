@@ -1,9 +1,5 @@
 pub mod jwt;
 
-pub use jwt::{
-    AuthApplicationService, Client, ConfigError, InMemoryClientRepo, TokenSigner, routes,
-};
-
 pub fn router<R: jwt::ClientRepo + 'static>(
     auth_app_service: jwt::AuthApplicationService<R>,
 ) -> axum::Router {
