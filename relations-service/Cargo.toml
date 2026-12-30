@@ -4,9 +4,21 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+async-trait = "0.1"
 axum.workspace = true
-tokio.workspace = true
+base64ct = { version = "1", features = ["alloc"] }
+chrono = { version = "0.4", default-features = false }
+ed25519-compact = "2"
+jwt-compact = { version = "0.8", default-features = false, features = ["std", "clock", "ed25519-compact"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+scylla = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { workspace = true, features = ["sync"] }
 
 [[bin]]
 name = "relations-service"
 path = "src/relations_service_main.rs"
+
+[dev-dependencies]
+serde_json = "1"
+tower = { version = "0.5", features = ["util"] }

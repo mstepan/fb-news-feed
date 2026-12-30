@@ -2,7 +2,31 @@ x-limits: &limits
   cpus: 0.5
   mem_limit: 256m
 
+volumes:
+  scylla-data:
+
 services:
+  scylladb:
+    image: scylladb/scylla:2025.1
+    command: ["--smp", "1", "--reserve-memory", "512M", "--overprovisioned", "1", "--developer-mode", "1"]
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:9042:9042"
+    volumes:
+      - scylla-data:/var/lib/scylla
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "SELECT release_version FROM system.local"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+  scylladb-init:
+    image: scylladb/scylla:2025.1
+    depends_on:
+      scylladb:
+        condition: service_healthy
+    volumes:
+      - ./relations-service/schema.cql:/schema.cql:ro
+    entrypoint: ["cqlsh", "scylladb", "-f", "/schema.cql"]
   post-service:
     environment:
       - AUTH_CLIENT_ID
@@ -14,9 +38,12 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
   relations-service:
+    depends_on:
+      scylladb-init:
+        condition: service_completed_successfully
     environment:
-      - AUTH_CLIENT_ID
-      - AUTH_CLIENT_SECRET
+      SCYLLADB_URL: scylladb:9042
+      AUTH_JWKS_URL: http://auth-service:3002/auth/jwks
     <<: *limits
     build:
       context: .
