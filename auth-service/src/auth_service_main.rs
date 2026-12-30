@@ -1,17 +1,4 @@
-mod jwt;
-
-#[cfg(test)]
-mod controller_tests;
-
-use axum::routing::{get, post};
-
-fn router<S: jwt::AuthService + 'static>(auth: S) -> axum::Router {
-    axum::Router::new()
-        .route("/health", get(|| async { "ok" }))
-        .route("/auth/token", post(jwt::token::<S>))
-        .route("/auth/jwks", get(jwt::jwks::<S>))
-        .with_state(std::sync::Arc::new(auth))
-}
+use auth_service::{jwt, router};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

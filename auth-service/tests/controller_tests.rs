@@ -1,4 +1,4 @@
-use super::{jwt, router};
+use auth_service::{jwt, router};
 use axum::{
     body,
     http::{self, header},
