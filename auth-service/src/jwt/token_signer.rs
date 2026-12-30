@@ -4,7 +4,7 @@ use ed25519_compact::KeyPair;
 use jwt_compact::{alg::Ed25519, prelude::*};
 use serde::Serialize;
 
-use crate::application::{SigningError, VerificationKey};
+use super::application::{SigningError, VerificationKey};
 
 pub struct TokenSigner {
     keys: KeyPair,

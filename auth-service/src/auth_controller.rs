@@ -10,7 +10,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::application::{AuthApplicationService, ClientRepo, IssueError, JWT_TTL};
+use crate::jwt::application::{AuthApplicationService, ClientRepo, IssueError, JWT_TTL};
 
 pub fn routes<R: ClientRepo + 'static>(auth: AuthApplicationService<R>) -> Router {
     Router::new()

@@ -1,7 +1,7 @@
 use chrono::Duration;
 use subtle::ConstantTimeEq;
 
-use crate::jwt::TokenSigner;
+use super::token_signer::TokenSigner;
 
 pub const JWT_TTL: Duration = Duration::minutes(5);
 

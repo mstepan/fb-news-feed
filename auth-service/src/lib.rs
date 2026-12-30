@@ -1,12 +1,9 @@
-mod application;
 mod auth_controller;
 mod jwt;
-mod persistence;
 
-use application::ClientRepo;
-pub use application::{AuthApplicationService, Client};
-pub use jwt::TokenSigner;
-pub use persistence::{ConfigError, InMemoryClientRepo};
+use jwt::application::ClientRepo;
+pub use jwt::application::{AuthApplicationService, Client};
+pub use jwt::{ConfigError, InMemoryClientRepo, TokenSigner};
 
 pub fn router<R: ClientRepo + 'static>(
     auth_app_service: AuthApplicationService<R>,
