@@ -12,10 +12,7 @@ use auth_service::{AuthApplicationService, Client, InMemoryClientRepo, TokenSign
 use serde_json::{Value, json};
 
 fn app_with_clients(clients: InMemoryClientRepo) -> Router {
-    router(AuthApplicationService::new(
-        clients,
-        TokenSigner::generate(),
-    ))
+    router(AuthApplicationService::new(clients, TokenSigner::new()))
 }
 
 fn app() -> Router {

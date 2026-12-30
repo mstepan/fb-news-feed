@@ -12,7 +12,7 @@ pub struct TokenSigner {
 }
 
 impl TokenSigner {
-    pub fn generate() -> Self {
+    pub fn new() -> Self {
         let keys = KeyPair::generate();
         let public_key = Base64UrlUnpadded::encode_string(keys.pk.as_ref());
         Self { keys, public_key }
@@ -35,6 +35,12 @@ impl TokenSigner {
             id: &self.public_key,
             x: &self.public_key,
         }
+    }
+}
+
+impl Default for TokenSigner {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

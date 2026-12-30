@@ -2,7 +2,6 @@
 
 build:
 	cargo build --workspace
-	docker compose build
 
 clippy:
 	cargo clippy --workspace --all-targets
