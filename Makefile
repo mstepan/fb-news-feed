@@ -1,4 +1,9 @@
-.PHONY: build clippy test clean run-compose stop-compose
+.PHONY: all fmt build clippy test clean run-compose stop-compose
+
+all: fmt clippy build test
+
+fmt:
+	cargo fmt --all
 
 build:
 	cargo build --workspace
