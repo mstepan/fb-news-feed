@@ -20,9 +20,17 @@ impl TokenSigner {
         subject: &str,
         ttl: chrono::Duration,
     ) -> Result<String, SigningError> {
-        let claims = jwt_compact::Claims::new(Subject { sub: subject })
-            .set_duration_and_issuance(&jwt_compact::TimeOptions::default(), ttl);
-        let header = jwt_compact::Header::empty().with_key_id(&self.public_key);
+        let mut id = [0u8; 16];
+        getrandom::fill(&mut id).map_err(|error| SigningError(Box::new(error)))?;
+        let claims = jwt_compact::Claims::new(TokenClaims {
+            iss: "fb-news-feed-auth-service",
+            sub: subject,
+            jti: base64ct::Base64UrlUnpadded::encode_string(&id),
+        })
+        .set_duration_and_issuance(&jwt_compact::TimeOptions::default(), ttl);
+        let header = jwt_compact::Header::empty()
+            .with_token_type("JWT")
+            .with_key_id(&self.public_key);
         jwt_compact::alg::Ed25519
             .token(&header, &claims, &self.keys.sk)
             .map_err(|error| SigningError(Box::new(error)))
@@ -46,7 +54,9 @@ impl Default for TokenSigner {
 }
 
 #[derive(serde::Serialize)]
-struct Subject<'a> {
+struct TokenClaims<'a> {
+    iss: &'static str,
+    jti: String,
     sub: &'a str,
 }
 
@@ -60,8 +70,10 @@ pub(crate) mod tests {
         key: VerificationKey<'_>,
         subject: &str,
         seconds: i64,
-    ) {
+    ) -> String {
         let token = jwt_compact::UntrustedToken::new(encoded).unwrap();
+        assert_eq!(token.algorithm(), key.algorithm);
+        assert_eq!(token.header().token_type.as_deref(), Some("JWT"));
         assert_eq!(token.header().key_id.as_deref(), Some(key.id));
         assert_eq!(key.id, key.x);
         assert_eq!(
@@ -81,18 +93,24 @@ pub(crate) mod tests {
         claims
             .validate_expiration(&jwt_compact::TimeOptions::default())
             .unwrap();
-        assert_eq!(claims.custom, json!({"sub": subject}));
+        assert_eq!(claims.custom["iss"], "fb-news-feed-auth-service");
+        assert_eq!(claims.custom["sub"], subject);
+        let id = claims.custom["jti"].as_str().unwrap();
+        assert!(!id.is_empty());
         assert_eq!(
             claims.expiration.unwrap() - claims.issued_at.unwrap(),
             chrono::Duration::seconds(seconds)
         );
+        id.to_owned()
     }
 
     #[test]
-    fn published_key_verifies_tokens_with_the_requested_subject_and_lifetime() {
+    fn published_key_verifies_tokens_with_distinct_ids() {
         let signer = TokenSigner::new();
-        let key = signer.verification_key();
-        let token = signer.sign("feed", chrono::Duration::seconds(90)).unwrap();
-        verify_token(&token, key, "feed", 90);
+        let issue = || {
+            let token = signer.sign("feed", chrono::Duration::seconds(90)).unwrap();
+            verify_token(&token, signer.verification_key(), "feed", 90)
+        };
+        assert_ne!(issue(), issue());
     }
 }

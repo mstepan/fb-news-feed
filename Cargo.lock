@@ -31,6 +31,7 @@ dependencies = [
  "base64ct",
  "chrono",
  "ed25519-compact",
+ "getrandom",
  "jwt-compact",
  "serde",
  "serde_json",

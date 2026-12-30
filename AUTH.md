@@ -17,8 +17,11 @@ http GET http://127.0.0.1:3002/auth/jwks
 ```
 
 The response contains `access_token`, `token_type` (`Bearer`), and `expires_in` (300 seconds).
-Verify the JWT with EdDSA using the Ed25519 key matching its `kid`. Check expiration
-(`exp`) and the client ID (`sub`). Use HTTPS outside local development.
+Verify the JWT (`typ: JWT`, `alg: EdDSA`) using the Ed25519 key matching its `kid`.
+Check expiration (`exp`) and the issuer (`iss`, `fb-news-feed-auth-service`).
+Every token has a unique ID (`jti`). All clients currently receive the same
+subject (`sub`, `maksym`), so it cannot identify the client.
+Use HTTPS outside local development.
 
 Each process holds one client and generates its own signing key in memory.
 After restart, the new JWKS cannot verify earlier tokens. With both variables

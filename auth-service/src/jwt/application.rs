@@ -57,7 +57,7 @@ impl<R: ClientRepo> AuthApplicationService<R> {
         if !client.authenticates(secret) {
             return Err(IssueError::InvalidClient);
         }
-        Ok(self.signer.sign(&client.id, JWT_TTL)?)
+        Ok(self.signer.sign("maksym", JWT_TTL)?)
     }
 
     pub fn verification_key(&self) -> VerificationKey<'_> {
@@ -109,10 +109,10 @@ mod tests {
     }
 
     #[test]
-    fn issues_a_five_minute_token_for_the_authenticated_client() {
+    fn issues_a_five_minute_token_for_maksym_after_client_authentication() {
         let auth = service();
         let token = auth.issue_token("posts", "posts-secret").unwrap();
-        verify_token(&token, auth.verification_key(), "posts", 300);
+        verify_token(&token, auth.verification_key(), "maksym", 300);
     }
 
     #[test]
