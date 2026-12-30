@@ -10,7 +10,7 @@ base64ct = { version = "1", features = ["alloc"] }
 chrono = { version = "0.4", default-features = false }
 ed25519-compact = "2"
 jwt-compact = { version = "0.8", default-features = false, features = ["std", "clock", "ed25519-compact"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["json", "rustls"] }
 scylla = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { workspace = true, features = ["sync"] }
