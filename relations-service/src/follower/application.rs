@@ -24,7 +24,31 @@ pub(crate) trait RelationshipStore: Send + Sync {
         &self,
         change: Change,
         relationship: Relationship<'_>,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
+    ) -> Result<(), crate::DbError>;
+}
+
+#[derive(Debug)]
+pub(super) enum ChangeError {
+    InvalidRelationship,
+    TargetNotFound,
+    Database(crate::DbError),
+}
+
+pub(super) async fn apply_change(
+    store: &dyn crate::Repository,
+    change: Change,
+    follower: &str,
+    target: &str,
+) -> Result<(), ChangeError> {
+    let relationship =
+        Relationship::new(follower, target).ok_or(ChangeError::InvalidRelationship)?;
+    if change == Change::Follow && !store.exists(target).await.map_err(ChangeError::Database)? {
+        return Err(ChangeError::TargetNotFound);
+    }
+    store
+        .apply(change, relationship)
+        .await
+        .map_err(ChangeError::Database)
 }
 
 #[cfg(test)]

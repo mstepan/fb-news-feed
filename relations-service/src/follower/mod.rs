@@ -2,5 +2,8 @@ mod application;
 mod controller;
 mod persistence;
 
-pub(crate) use controller::router;
-pub(crate) use persistence::Store;
+pub(crate) use application::RelationshipStore;
+pub(crate) use controller::{follow, unfollow};
+
+#[cfg(test)]
+pub(crate) use application::{Change, Relationship};

@@ -1,4 +1,5 @@
 use super::*;
+use scylla::client::session::Session;
 
 async fn rows(db: &Session, user: &str, target: &str) -> [usize; 2] {
     let mut counts = [0; 2];
@@ -27,35 +28,49 @@ async fn directional_follow_and_unfollow() {
     let store = Store::connect(&url).await.unwrap();
     let db = &store.session;
     let target = format!(
-        "test-{}",
+        "test_{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
     );
-    let forward = || Relationship::new("alice", &target).unwrap();
-    let reverse = || Relationship::new(&target, "alice").unwrap();
+    let other = format!("{target}_other");
+    for id in [&target, &other] {
+        db.query_unpaged(
+            "INSERT INTO fb.user_info (user_id,name,type) VALUES (?, 'Test', 'Normal')",
+            (id,),
+        )
+        .await
+        .unwrap();
+    }
+    let forward = || Relationship::new(&other, &target).unwrap();
+    let reverse = || Relationship::new(&target, &other).unwrap();
     tokio::try_join!(
         store.apply(Change::Follow, forward()),
         store.apply(Change::Follow, forward())
     )
     .unwrap();
-    assert_eq!(rows(db, "alice", &target).await, [1, 1]);
-    assert_eq!(rows(db, &target, "alice").await, [0, 0]);
+    assert_eq!(rows(db, &other, &target).await, [1, 1]);
+    assert_eq!(rows(db, &target, &other).await, [0, 0]);
     db.query_unpaged(
         "DELETE FROM fb.user_followers WHERE user_id=? AND follower_id=?",
-        (&target, "alice"),
+        (&target, &other),
     )
     .await
     .unwrap();
-    assert_eq!(rows(db, "alice", &target).await, [1, 0]);
+    assert_eq!(rows(db, &other, &target).await, [1, 0]);
     store.apply(Change::Follow, forward()).await.unwrap();
-    assert_eq!(rows(db, "alice", &target).await, [1, 1]);
+    assert_eq!(rows(db, &other, &target).await, [1, 1]);
     store.apply(Change::Follow, reverse()).await.unwrap();
     for _ in 0..2 {
         store.apply(Change::Unfollow, forward()).await.unwrap();
-        assert_eq!(rows(db, "alice", &target).await, [0, 0]);
+        assert_eq!(rows(db, &other, &target).await, [0, 0]);
     }
-    assert_eq!(rows(db, &target, "alice").await, [1, 1]);
+    assert_eq!(rows(db, &target, &other).await, [1, 1]);
     store.apply(Change::Unfollow, reverse()).await.unwrap();
+    for id in [&target, &other] {
+        db.query_unpaged("DELETE FROM fb.user_info WHERE user_id=?", (id,))
+            .await
+            .unwrap();
+    }
 }
