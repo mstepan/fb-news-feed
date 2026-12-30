@@ -1,13 +1,17 @@
 mod application;
 mod controller;
-mod domain;
+mod jwt;
 mod persistence;
 
-pub use domain::Client;
+pub use application::{AuthApplicationService, Client};
+use application::{ClientRepo, TokenSigner};
+pub use jwt::TokenSignerImpl;
 pub use persistence::{ConfigError, InMemoryClientRepo};
 
-pub fn router(clients: InMemoryClientRepo) -> axum::Router {
+pub fn router<R: ClientRepo + 'static, S: TokenSigner + 'static>(
+    auth: AuthApplicationService<R, S>,
+) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(|| async { "ok" }))
-        .nest("/auth", controller::routes(application::Auth::new(clients)))
+        .nest("/auth", controller::routes(auth))
 }

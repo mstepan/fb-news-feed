@@ -8,11 +8,18 @@ use ed25519_compact::PublicKey;
 use jwt_compact::{alg::Ed25519, jwk::JsonWebKey, prelude::*};
 use tower::ServiceExt;
 
-use auth_service::{Client, InMemoryClientRepo, router};
+use auth_service::{AuthApplicationService, Client, InMemoryClientRepo, TokenSignerImpl, router};
 use serde_json::{Value, json};
 
+fn app_with_clients(clients: InMemoryClientRepo) -> Router {
+    router(AuthApplicationService::new(
+        clients,
+        TokenSignerImpl::generate(),
+    ))
+}
+
 fn app() -> Router {
-    router(InMemoryClientRepo::new([
+    app_with_clients(InMemoryClientRepo::new([
         Client {
             id: "feed".into(),
             secret: "test-secret".into(),
@@ -42,7 +49,7 @@ async fn body(response: Response) -> Value {
 
 #[tokio::test]
 async fn health_is_available_without_a_client() {
-    let response = router(InMemoryClientRepo::default())
+    let response = app_with_clients(InMemoryClientRepo::default())
         .oneshot(Request::get("/health").body(Body::empty()).unwrap())
         .await
         .unwrap();

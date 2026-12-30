@@ -1,6 +1,6 @@
 use std::{collections::HashMap, env};
 
-use crate::{application::ClientRepo, domain::Client};
+use crate::application::{Client, ClientRepo};
 
 #[derive(Debug, thiserror::Error)]
 #[error("Set both AUTH_CLIENT_ID and AUTH_CLIENT_SECRET to nonempty values")]
