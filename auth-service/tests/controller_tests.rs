@@ -73,6 +73,8 @@ async fn published_key_verifies_the_access_token() {
     let key = &keys["keys"][0];
     assert_eq!(key["kid"], token.header().key_id.as_deref().unwrap());
     assert_eq!(key["alg"], "EdDSA");
+    assert_eq!(key["use"], "sig");
+    assert_eq!(key["x"], key["kid"]);
     assert!(key.get("d").is_none());
     let jwk: JsonWebKey = serde_json::from_value(key.clone()).unwrap();
     let public = PublicKey::try_from(&jwk).unwrap();

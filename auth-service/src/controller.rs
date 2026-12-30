@@ -8,7 +8,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::application::{Auth, ClientRepo, IssueError, JWT_TTL};
 
@@ -57,9 +57,32 @@ async fn token<R: ClientRepo>(
     ([(header::CACHE_CONTROL, "no-store")], response)
 }
 
-async fn jwks<R: ClientRepo>(State(auth): State<Arc<Auth<R>>>) -> Json<Value> {
-    Json(json!({"keys": [{
-        "kty": "OKP", "crv": "Ed25519", "alg": "EdDSA", "use": "sig",
-        "kid": auth.public_key, "x": auth.public_key
-    }]}))
+#[derive(Serialize)]
+struct JwksResponse<'a> {
+    keys: [JsonWebKey<'a>; 1],
+}
+
+#[derive(Serialize)]
+struct JsonWebKey<'a> {
+    kty: &'static str,
+    crv: &'static str,
+    alg: &'static str,
+    #[serde(rename = "use")]
+    key_use: &'static str,
+    kid: &'a str,
+    x: &'a str,
+}
+
+async fn jwks<R: ClientRepo>(State(auth): State<Arc<Auth<R>>>) -> impl IntoResponse {
+    Json(JwksResponse {
+        keys: [JsonWebKey {
+            kty: "OKP",
+            crv: "Ed25519",
+            alg: "EdDSA",
+            key_use: "sig",
+            kid: &auth.public_key,
+            x: &auth.public_key,
+        }],
+    })
+    .into_response()
 }
