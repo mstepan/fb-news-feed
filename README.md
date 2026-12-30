@@ -7,6 +7,6 @@ We'll build a simple Facebook-like news feed using four Rust microservices.
 - `post-service` will store and retrieve posts.
 - `feed-service` will assemble each user's feed from posts by their connections.
 
-[Client authentication](AUTH.md)
+[Client authentication](auth-service/AUTH.md)
 
-[Follow and unfollow](FOLLOWER.md)
+[Follow and unfollow](relations-service/FOLLOWER.md)

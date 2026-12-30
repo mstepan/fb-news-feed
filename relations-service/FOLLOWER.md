@@ -1,7 +1,7 @@
 # Follow and unfollow
 
 Start the local services with test credentials. Compose starts one ScyllaDB node
-and applies [the schema](relations-service/schema.cql) before relations-service starts.
+and applies [the schema](schema.cql) before relations-service starts.
 Data persists in the Compose volume.
 
 ```sh
