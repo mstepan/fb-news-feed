@@ -8,19 +8,25 @@ use ed25519_compact::PublicKey;
 use jwt_compact::{alg::Ed25519, jwk::JsonWebKey, prelude::*};
 use tower::ServiceExt;
 
-use auth_service::{Client, InMemoryClients, router};
+use auth_service::{Client, InMemoryClientRepo, router};
 use serde_json::{Value, json};
 
 fn app() -> Router {
-    router(InMemoryClients(Some(Client {
-        id: "feed".into(),
-        secret: "test-secret".into(),
-    })))
+    router(InMemoryClientRepo::new([
+        Client {
+            id: "feed".into(),
+            secret: "test-secret".into(),
+        },
+        Client {
+            id: "posts".into(),
+            secret: "posts-secret".into(),
+        },
+    ]))
 }
 
 async fn request_token(app: Router, credentials: Value) -> Response {
     app.oneshot(
-        Request::post("/v1/token")
+        Request::post("/auth/token")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(credentials.to_string()))
             .unwrap(),
@@ -36,7 +42,7 @@ async fn body(response: Response) -> Value {
 
 #[tokio::test]
 async fn health_is_available_without_a_client() {
-    let response = router(InMemoryClients(None))
+    let response = router(InMemoryClientRepo::default())
         .oneshot(Request::get("/health").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -59,7 +65,7 @@ async fn published_key_verifies_the_access_token() {
     let token = UntrustedToken::new(issued["access_token"].as_str().unwrap()).unwrap();
 
     let response = app
-        .oneshot(Request::get("/v1/jwks").body(Body::empty()).unwrap())
+        .oneshot(Request::get("/auth/jwks").body(Body::empty()).unwrap())
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -88,4 +94,20 @@ async fn rejects_bad_credentials_without_identifying_the_wrong_field() {
     }
     let missing = request_token(app(), json!({"client_id":"feed"})).await;
     assert_eq!(missing.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn checks_the_secret_for_the_requested_client() {
+    let app = app();
+    for (secret, status) in [
+        ("posts-secret", StatusCode::OK),
+        ("test-secret", StatusCode::UNAUTHORIZED),
+    ] {
+        let response = request_token(
+            app.clone(),
+            json!({"client_id":"posts","client_secret":secret}),
+        )
+        .await;
+        assert_eq!(response.status(), status);
+    }
 }

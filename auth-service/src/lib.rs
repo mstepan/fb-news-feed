@@ -4,10 +4,10 @@ mod domain;
 mod persistence;
 
 pub use domain::Client;
-pub use persistence::{ConfigError, InMemoryClients};
+pub use persistence::{ConfigError, InMemoryClientRepo};
 
-pub fn router(clients: InMemoryClients) -> axum::Router {
+pub fn router(clients: InMemoryClientRepo) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(|| async { "ok" }))
-        .nest("/v1", controller::routes(application::Auth::new(clients)))
+        .nest("/auth", controller::routes(application::Auth::new(clients)))
 }

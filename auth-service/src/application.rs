@@ -6,12 +6,12 @@ use serde::Serialize;
 
 use crate::domain::Client;
 
-pub trait Clients: Send + Sync {
+pub trait ClientRepo: Send + Sync {
     fn find(&self, id: &str) -> Option<&Client>;
 }
 
-pub struct Auth {
-    clients: Box<dyn Clients>,
+pub struct Auth<R: ClientRepo> {
+    clients: R,
     keys: KeyPair,
     pub public_key: String,
 }
@@ -29,14 +29,14 @@ struct Subject<'a> {
     sub: &'a str,
 }
 
-pub const LIFETIME: Duration = Duration::minutes(5);
+pub const JWT_TTL: Duration = Duration::minutes(5);
 
-impl Auth {
-    pub fn new(clients: impl Clients + 'static) -> Self {
+impl<R: ClientRepo> Auth<R> {
+    pub fn new(clients: R) -> Self {
         let keys = KeyPair::generate();
         let public_key = Base64UrlUnpadded::encode_string(keys.pk.as_ref());
         Self {
-            clients: Box::new(clients),
+            clients,
             keys,
             public_key,
         }
@@ -49,7 +49,7 @@ impl Auth {
             .filter(|client| client.authenticates(secret))
             .ok_or(IssueError::InvalidClient)?;
         let claims = Claims::new(Subject { sub: &client.id })
-            .set_duration_and_issuance(&TimeOptions::default(), LIFETIME);
+            .set_duration_and_issuance(&TimeOptions::default(), JWT_TTL);
         let header = Header::empty().with_key_id(&self.public_key);
         Ed25519
             .token(&header, &claims, &self.keys.sk)

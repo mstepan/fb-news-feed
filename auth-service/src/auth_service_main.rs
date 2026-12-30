@@ -1,9 +1,9 @@
-use auth_service::{InMemoryClients, router};
+use auth_service::{InMemoryClientRepo, router};
 use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let clients = InMemoryClients::from_env()?;
+    let clients = InMemoryClientRepo::from_env()?;
     let app = router(clients);
     let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3002".into());
     let listener = TcpListener::bind(addr).await?;

@@ -21,8 +21,8 @@ cargo run -p auth-service &
 Once the service is listening, use HTTPie to request a token and fetch the verification keys.
 
 ```sh
-http POST http://127.0.0.1:3002/v1/token client_id="$AUTH_CLIENT_ID" client_secret="$AUTH_CLIENT_SECRET"
-http GET http://127.0.0.1:3002/v1/jwks
+http POST http://127.0.0.1:3002/auth/token client_id="$AUTH_CLIENT_ID" client_secret="$AUTH_CLIENT_SECRET"
+http GET http://127.0.0.1:3002/auth/jwks
 ```
 
 The response contains `access_token`, `token_type` (`Bearer`), and `expires_in` (300 seconds).
