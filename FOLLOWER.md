@@ -7,11 +7,10 @@ Data persists in the Compose volume.
 ```sh
 export AUTH_CLIENT_ID=demo AUTH_CLIENT_SECRET=local-example
 docker compose up -d --build auth-service relations-service
-token=$(curl -fsS http://127.0.0.1:3002/auth/token \
-  -H 'Content-Type: application/json' \
-  -d '{"client_id":"demo","client_secret":"local-example"}' | jq -r .access_token)
-curl -i -X PUT -H "Authorization: Bearer $token" http://127.0.0.1:3001/users/alice/follow
-curl -i -X DELETE -H "Authorization: Bearer $token" http://127.0.0.1:3001/users/alice/follow
+token=$(http --check-status --body POST http://127.0.0.1:3002/auth/token \
+  client_id="$AUTH_CLIENT_ID" client_secret="$AUTH_CLIENT_SECRET" | jq -er .access_token)
+http PUT http://127.0.0.1:3001/users/alice/follow "Authorization:Bearer $token"
+http DELETE http://127.0.0.1:3001/users/alice/follow "Authorization:Bearer $token"
 ```
 
 Both methods return 204 on success, including repeats. The verified token subject

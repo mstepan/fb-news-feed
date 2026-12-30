@@ -7,6 +7,10 @@
 | Posts | [post-service/](post-service/) |
 | News feed | [feed-service/](feed-service/) |
 
+# Conventions
+
+Use HTTPie (`http`) for all HTTP requests in shell scripts and command-line examples.
+
 # Agentic flow
 
 1. Build each changed service with `cargo build -p <service-name>`.
