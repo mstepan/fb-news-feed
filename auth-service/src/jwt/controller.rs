@@ -7,17 +7,17 @@ use axum::{
 use serde_json::json;
 use std::sync;
 
-use crate::jwt::application::{AuthApplicationService, ClientRepo, IssueError, JWT_TTL};
+use crate::jwt::application::{AuthService, IssueError, JWT_TTL};
 
-pub fn routes<R: ClientRepo + 'static>(auth: AuthApplicationService<R>) -> axum::Router {
+pub fn routes<S: AuthService + 'static>(auth: S) -> axum::Router {
     axum::Router::new()
-        .route("/token", post(token::<R>))
-        .route("/jwks", get(jwks::<R>))
+        .route("/token", post(token::<S>))
+        .route("/jwks", get(jwks::<S>))
         .with_state(sync::Arc::new(auth))
 }
 
-async fn token<R: ClientRepo>(
-    extract::State(auth): extract::State<sync::Arc<AuthApplicationService<R>>>,
+async fn token<S: AuthService>(
+    extract::State(auth): extract::State<sync::Arc<S>>,
     axum::Json(input): axum::Json<Credentials>,
 ) -> impl response::IntoResponse {
     let response = match auth.issue_token(&input.client_id, &input.client_secret) {
@@ -54,8 +54,8 @@ struct TokenResponse {
     expires_in: i64,
 }
 
-async fn jwks<R: ClientRepo>(
-    extract::State(auth): extract::State<sync::Arc<AuthApplicationService<R>>>,
+async fn jwks<S: AuthService>(
+    extract::State(auth): extract::State<sync::Arc<S>>,
 ) -> impl response::IntoResponse {
     let key = auth.verification_key();
     axum::Json(JwksResponse {

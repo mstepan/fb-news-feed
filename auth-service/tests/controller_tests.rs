@@ -3,38 +3,49 @@ use axum::{
     body,
     http::{self, header},
 };
-use jwt_compact::AlgorithmExt as _;
+
 use serde_json::json;
 use tower::ServiceExt as _;
 
-fn app_with_clients(clients: jwt::InMemoryClientRepo) -> axum::Router {
-    router(jwt::AuthApplicationService::new(
-        clients,
-        jwt::TokenSigner::new(),
-    ))
+enum MockAuth {
+    Success,
+    InvalidClient,
+    SigningFailure,
+    Jwks,
+    NoCalls,
 }
 
-fn app() -> axum::Router {
-    app_with_clients(jwt::InMemoryClientRepo::new([
-        jwt::Client {
-            id: "feed".into(),
-            secret: "test-secret".into(),
-        },
-        jwt::Client {
-            id: "posts".into(),
-            secret: "posts-secret".into(),
-        },
-    ]))
+impl jwt::AuthService for MockAuth {
+    fn issue_token(&self, id: &str, secret: &str) -> Result<String, jwt::IssueError> {
+        assert_eq!((id, secret), ("feed", "test-secret"));
+        match self {
+            Self::Success => Ok("stub-token".into()),
+            Self::InvalidClient => Err(jwt::IssueError::InvalidClient),
+            Self::SigningFailure => Err(jwt::SigningError("private signing failure".into()).into()),
+            _ => panic!("unexpected token request"),
+        }
+    }
+
+    fn verification_key(&self) -> jwt::VerificationKey<'_> {
+        assert!(matches!(self, Self::Jwks));
+        jwt::VerificationKey {
+            key_type: "OKP",
+            curve: "Ed25519",
+            algorithm: "EdDSA",
+            id: "key-id",
+            x: "public-key",
+        }
+    }
 }
 
 async fn request_token(
     app: axum::Router,
-    credentials: serde_json::Value,
+    credentials: impl Into<body::Body>,
 ) -> axum::response::Response {
     app.oneshot(
         http::Request::post("/auth/token")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(body::Body::from(credentials.to_string()))
+            .body(credentials.into())
             .unwrap(),
     )
     .await
@@ -42,13 +53,14 @@ async fn request_token(
 }
 
 async fn body(response: axum::response::Response) -> serde_json::Value {
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
     let bytes = body::to_bytes(response.into_body(), 8192).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
 
 #[tokio::test]
 async fn health_is_available_without_a_client() {
-    let response = app_with_clients(jwt::InMemoryClientRepo::default())
+    let response = router(MockAuth::NoCalls)
         .oneshot(
             http::Request::get("/health")
                 .body(body::Body::empty())
@@ -64,20 +76,58 @@ async fn health_is_available_without_a_client() {
 }
 
 #[tokio::test]
-async fn published_key_verifies_the_access_token() {
-    let app = app();
-    let response = request_token(
-        app.clone(),
-        json!({"client_id":"feed","client_secret":"test-secret"}),
-    )
-    .await;
-    assert_eq!(response.status(), http::StatusCode::OK);
-    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
-    let issued = body(response).await;
-    assert_eq!(issued["token_type"], "Bearer");
-    let token = jwt_compact::UntrustedToken::new(issued["access_token"].as_str().unwrap()).unwrap();
+async fn maps_credentials_and_service_results_to_token_responses() {
+    for (auth, status, expected) in [
+        (
+            MockAuth::Success,
+            http::StatusCode::OK,
+            json!({
+                "access_token":"stub-token", "token_type":"Bearer", "expires_in":300
+            }),
+        ),
+        (
+            MockAuth::InvalidClient,
+            http::StatusCode::UNAUTHORIZED,
+            json!({"error":"invalid_client"}),
+        ),
+        (
+            MockAuth::SigningFailure,
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error":"server_error"}),
+        ),
+    ] {
+        let response = request_token(
+            router(auth),
+            r#"{"client_id":"feed","client_secret":"test-secret"}"#,
+        )
+        .await;
+        assert_eq!(response.status(), status);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(body(response).await, expected);
+    }
+}
 
-    let response = app
+#[tokio::test]
+async fn rejects_invalid_json_before_calling_the_service() {
+    for (input, status) in [
+        ("{", http::StatusCode::BAD_REQUEST),
+        (
+            r#"{"client_id":"feed"}"#,
+            http::StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            r#"{"client_id":42,"client_secret":"test-secret"}"#,
+            http::StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let response = request_token(router(MockAuth::NoCalls), input).await;
+        assert_eq!(response.status(), status);
+    }
+}
+
+#[tokio::test]
+async fn serializes_the_public_key_as_a_jwk_set() {
+    let response = router(MockAuth::Jwks)
         .oneshot(
             http::Request::get("/auth/jwks")
                 .body(body::Body::empty())
@@ -86,52 +136,10 @@ async fn published_key_verifies_the_access_token() {
         .await
         .unwrap();
     assert_eq!(response.status(), http::StatusCode::OK);
-    let keys = body(response).await;
-    let key = &keys["keys"][0];
-    assert_eq!(key["kid"], token.header().key_id.as_deref().unwrap());
-    assert_eq!(key["alg"], "EdDSA");
-    assert_eq!(key["use"], "sig");
-    assert_eq!(key["x"], key["kid"]);
-    assert!(key.get("d").is_none());
-    let jwk: jwt_compact::jwk::JsonWebKey = serde_json::from_value(key.clone()).unwrap();
-    let public = ed25519_compact::PublicKey::try_from(&jwk).unwrap();
-    let verified: jwt_compact::Token<serde_json::Value> = jwt_compact::alg::Ed25519
-        .validator(&public)
-        .validate(&token)
-        .unwrap();
-    let claims = verified.claims();
-    claims
-        .validate_expiration(&jwt_compact::TimeOptions::default())
-        .unwrap();
-    assert_eq!(claims.custom, json!({"sub":"feed"}));
-    let lifetime = claims.expiration.unwrap() - claims.issued_at.unwrap();
-    assert_eq!(lifetime.num_seconds(), 300);
-    assert_eq!(issued["expires_in"], 300);
-}
-
-#[tokio::test]
-async fn rejects_bad_credentials_without_identifying_the_wrong_field() {
-    for (id, secret) in [("unknown", "test-secret"), ("feed", "wrong"), ("feed", "")] {
-        let response = request_token(app(), json!({"client_id":id,"client_secret":secret})).await;
-        assert_eq!(response.status(), http::StatusCode::UNAUTHORIZED);
-        assert_eq!(body(response).await, json!({"error":"invalid_client"}));
-    }
-    let missing = request_token(app(), json!({"client_id":"feed"})).await;
-    assert_eq!(missing.status(), http::StatusCode::UNPROCESSABLE_ENTITY);
-}
-
-#[tokio::test]
-async fn checks_the_secret_for_the_requested_client() {
-    let app = app();
-    for (secret, status) in [
-        ("posts-secret", http::StatusCode::OK),
-        ("test-secret", http::StatusCode::UNAUTHORIZED),
-    ] {
-        let response = request_token(
-            app.clone(),
-            json!({"client_id":"posts","client_secret":secret}),
-        )
-        .await;
-        assert_eq!(response.status(), status);
-    }
+    assert_eq!(
+        body(response).await,
+        json!({"keys":[{
+            "kty":"OKP", "crv":"Ed25519", "alg":"EdDSA", "use":"sig", "kid":"key-id", "x":"public-key"
+        }]})
+    );
 }

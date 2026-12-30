@@ -49,3 +49,50 @@ impl Default for TokenSigner {
 struct Subject<'a> {
     sub: &'a str,
 }
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use serde_json::json;
+
+    pub(crate) fn verify_token(
+        encoded: &str,
+        key: VerificationKey<'_>,
+        subject: &str,
+        seconds: i64,
+    ) {
+        let token = jwt_compact::UntrustedToken::new(encoded).unwrap();
+        assert_eq!(token.header().key_id.as_deref(), Some(key.id));
+        assert_eq!(key.id, key.x);
+        assert_eq!(
+            (key.key_type, key.curve, key.algorithm),
+            ("OKP", "Ed25519", "EdDSA")
+        );
+        let jwk: jwt_compact::jwk::JsonWebKey = serde_json::from_value(json!({
+            "kty": key.key_type, "crv": key.curve, "x": key.x
+        }))
+        .unwrap();
+        let public = ed25519_compact::PublicKey::try_from(&jwk).unwrap();
+        let verified: jwt_compact::Token<serde_json::Value> = jwt_compact::alg::Ed25519
+            .validator(&public)
+            .validate(&token)
+            .unwrap();
+        let claims = verified.claims();
+        claims
+            .validate_expiration(&jwt_compact::TimeOptions::default())
+            .unwrap();
+        assert_eq!(claims.custom, json!({"sub": subject}));
+        assert_eq!(
+            claims.expiration.unwrap() - claims.issued_at.unwrap(),
+            chrono::Duration::seconds(seconds)
+        );
+    }
+
+    #[test]
+    fn published_key_verifies_tokens_with_the_requested_subject_and_lifetime() {
+        let signer = TokenSigner::new();
+        let key = signer.verification_key();
+        let token = signer.sign("feed", chrono::Duration::seconds(90)).unwrap();
+        verify_token(&token, key, "feed", 90);
+    }
+}
