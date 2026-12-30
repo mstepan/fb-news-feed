@@ -1,4 +1,4 @@
-.PHONY: all fmt build clippy test clean run-compose stop-compose
+.PHONY: all fmt build build-docker clippy test clean run-compose stop-compose
 
 all: fmt clippy build test
 
@@ -13,6 +13,9 @@ clippy:
 
 test:
 	cargo nextest run --workspace --no-tests warn
+
+build-docker:
+	docker compose build
 
 run-compose:
 	docker compose up --build -d
